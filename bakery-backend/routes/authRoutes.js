@@ -1,56 +1,86 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
 const router = express.Router();
 
-// Register a new user
+// ================= REGISTER =================
 router.post("/register", async (req, res) => {
   try {
     const { name, email, password } = req.body;
-    // 1. Validate input
+
     if (!name || !email || !password) {
       return res.status(400).json({
         message: "Please provide all required fields"
       });
     }
-    // 2. Check if user already exists
+
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({
         message: "User already exists"
       });
     }
-    // 3. Hash password
+
     const hashedPassword = await bcrypt.hash(password, 10);
-    // 4. Save user
+
     await User.create({
       name,
       email,
       password: hashedPassword
     });
-    // 5. Respond
+
     res.status(201).json({
       message: "User registered successfully"
     });
+
   } catch (error) {
-    res.status(500).json({
-      error: error.message
-    });
+    res.status(500).json({ error: error.message });
   }
 });
 
+// ================= LOGIN =================
+router.post("/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Please provide all required fields"
+      });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(400).json({
+        message: "Invalid credentials"
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({
+        message: "Invalid credentials"
+      });
+    }
+
+    const token = jwt.sign(
+      { id: user._id },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+
+    res.status(200).json({
+      message: "Login successful",
+      token
+    });
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ✅ EXPORT AT VERY END
 module.exports = router;
-
-// const express = require("express");
-
-// const router = express.Router();
-
-// router.post("/register", function (req, res) {
-//   res.json({ message: "Register route working" });
-// });
-
-// module.exports = router;
-
-
 
